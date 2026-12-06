@@ -1,12 +1,12 @@
 ;******************** (C) COPYRIGHT HAW-Hamburg ********************************
 ;* File Name          : main.s
 ;* Author             : Silke Behn (Vorlage), Homeyra Bahadori und Zahra (Bearbeitung)
-;* Version            : V2.0
-;* Date               : 29.11.2026
-;* Description        : GTP Praktikum Woche 4/5 - PrimzahlSieb
+;* Version            : V3.0
+;* Date               : 06.12.2026
+;* Description        : GTP Praktikum Woche 4/5/6 - PrimzahlSieb
 ;*                    : Primzahlen von 2 bis 1000 mit dem Sieb des Eratosthenes.
 ;*                    : Woche 5: Kontrollstrukturen und Feld "sieb".
-;*                    : Abspeichern folgt erst in einer spaeteren Aufgabe.
+;*                    : Woche 6: Abspeichern der Primzahlen im Feld "primzahlen".
 ;*******************************************************************************
 
     EXTERN initITSboard
@@ -31,18 +31,29 @@ GESTR       EQU     0
 DEFAULT_BRIGHTNESS DCW 800
 text DCB "Hallo liebes TI-Labor (asm-project)",0
 
+; Anzahl der gefundenen Primzahlen (32 Bit). DCD richtet automatisch
+; auf 4 Byte aus. Erwarteter Wert am Ende: 168.
+    GLOBAL anzahl
+anzahl DCD 0
+
+; Ergebnisfeld: 168 Halbwoerter (je 2 Byte), da 997 nicht in ein Byte passt.
+; primzahlen[k] liegt an Adresse primzahlen + 2*k.
+; Watch-Fenster: *((uint16_t *)&primzahlen)@168
+    GLOBAL primzahlen
+primzahlen SPACE ANZ_PRIM * 2
+
 ; Das Sieb hat einen Eintrag fuer jede Zahl von 0 bis 1000.
 ; Jedes Element belegt genau ein Byte: 1 = moegliche Primzahl, 0 = gestrichen.
     GLOBAL sieb
 sieb SPACE MAX + 1
 
-; Das Feld "primzahlen" wird erst in Teil 3 angelegt.
-; Geplant: 168 Halbwoerter (je 2 Byte), da 997 nicht in ein Byte passt.
-
 ;********************************************
 ; Entwurf in Java (als Orientierung)
 ;********************************************
-; byte[] sieb = new byte[MAX + 1];
+; byte[]  sieb       = new byte[MAX + 1];
+; short[] primzahlen = new short[ANZ_PRIM];
+; int     anzahl     = 0;
+;
 ; sieb[0] = 0;
 ; sieb[1] = 0;
 ; for (int i = 2; i <= MAX; i++) sieb[i] = 1;
@@ -55,7 +66,13 @@ sieb SPACE MAX + 1
 ;         }
 ;     }
 ; }
-; Abspeichern: wird spaeter umgesetzt.
+;
+; for (int i = 2; i <= MAX; i++) {
+;     if (sieb[i] == 1) {
+;         primzahlen[anzahl] = (short) i;
+;         anzahl++;
+;     }
+; }
 
 ;********************************************
 ; Codebereich
@@ -74,8 +91,9 @@ main PROC
         BL      lcdPrintS
 
 ; Register:
-; r0 = Startadresse sieb, r1 = MAX, r2 = p, r3 = i/k
-; r4 = p*p, r5 = Schrittweite, r6 = Wert (0/1), r7 = sieb[p]
+; r0 = Startadresse sieb, r1 = MAX, r2 = p (Teil 2) / anzahl (Teil 3),
+; r3 = i/k, r4 = p*p, r5 = Schrittweite, r6 = Wert (0/1) (Teil 1/2) /
+; Schreibzeiger primzahlen (Teil 3), r7 = sieb[p] bzw. sieb[i]
 
 ; === Teil 1: Sieb initialisieren =====================================
 ; sieb[0] und sieb[1] werden 0, alle anderen Eintraege werden 1.
@@ -151,12 +169,41 @@ endif_03
 endwhile_02
 
 ; === Teil 3: Abspeichern =============================================
-; Wird in Woche 5 noch nicht implementiert.
-; Spaeter: sieb[2..MAX] durchsuchen und alle Eintraege mit Wert 1
-; in das Feld primzahlen uebernehmen.
+; sieb[2..MAX] durchlaufen und jede Zahl i mit sieb[i] == 1 als
+; Halbwort in das Feld primzahlen schreiben. anzahl zaehlt mit.
+        LDR     r6, =primzahlen     ; Schreibzeiger auf primzahlen[0]
+        MOVS    r2, #0              ; anzahl = 0
+for_06
+        MOVS    r3, #2              ; i = 2
+until_06
+        CMP     r3, r1
+        BHI     enddo_06            ; Ende, wenn i > 1000
+do_06
+
+; Nur speichern, wenn sieb[i] == 1 (i ist eine Primzahl)
+if_07
+        LDRB    r7, [r0, r3]
+        CMP     r7, #PRIM
+        BEQ     then_07
+        B       endif_07            ; keine Primzahl -> nicht speichern
+then_07
+        STRH    r3, [r6], #2        ; primzahlen[anzahl] = i, danach
+                                    ; Zeiger um 2 Byte weiter (Post-Index)
+        ADDS    r2, r2, #1          ; anzahl++
+endif_07
+
+step_06
+        ADDS    r3, r3, #1          ; i++
+        B       until_06
+enddo_06
+
+        LDR     r4, =anzahl
+        STR     r2, [r4]            ; anzahl im Speicher ablegen (soll: 168)
 
 ; === Programmende =====================================================
-; Im Debugger kann man das Sieb ansehen (insgesamt 168 Bytes mit Wert 1).
+; Im Debugger pruefen:
+;   anzahl = 168
+;   Watch-Fenster: *((uint16_t *)&primzahlen)@168  -> 2, 3, 5, 7, ... 997
 forever B forever
 
     ENDP
