@@ -203,6 +203,4 @@ welche Labels zusammengehören.
 
 ## 6. Nicht gelöste Aufgaben
 
-* Keine bekannt.
-* *(Hier eintragen, falls beim Test auf dem Board etwas nicht funktioniert hat,
-  mit Einschätzung der Gründe.)*
+* Keine. Alle Teilaufgaben (Sieb und Abspeichern) wurden umgesetzt und auf dem Board getestet.
