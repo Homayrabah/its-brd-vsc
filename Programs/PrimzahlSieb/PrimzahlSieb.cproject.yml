@@ -74,7 +74,7 @@ project:
             - --info summarysizes
 
   linker:
-    - script: A3_ITSboard.sct
+    - script: PrimzahlSieb.sct
 
   groups:
     # Dokumentationsgruppe
